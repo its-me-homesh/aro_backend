@@ -1,0 +1,19 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\{{model}};
+
+class {{model}}Service
+{
+    public function create(array $data): {{model}}
+    {
+        return {{model}}::create($data);
+    }
+
+    public function update(array $data, {{model}} $model): {{model}}
+    {
+        $model->update($data);
+        return $model;
+    }
+}

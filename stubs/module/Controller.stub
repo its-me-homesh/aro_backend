@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\{{model}};
+use App\Http\Requests\Store{{model}}Request;
+use App\Http\Requests\Update{{model}}Request;
+use App\Http\Resources\{{model}}Resource;
+use App\Services\{{model}}Service;
+use App\Traits\FilesTrait;
+use App\Traits\FiltersTrait;
+use App\Traits\LogsRelationships;
+
+class {{model}}ApiController extends Controller
+{
+    use FiltersTrait;
+    use FilesTrait;
+    use LogsRelationships;
+
+    public function index()
+    {
+        return {{model}}Resource::collection({{model}}::all());
+    }
+
+    public function store(Store{{model}}Request $request)
+    {
+        $data = app({{model}}Service::class)->create($request->validated());
+        return new {{model}}Resource($data);
+    }
+
+    public function show({{model}} ${{ modelVariable = strtolower($model) }})
+    {
+        return new {{model}}Resource(${{ modelVariable }});
+    }
+
+    public function update(Update{{model}}Request $request, {{model}} ${{ modelVariable }})
+    {
+        $data = app({{model}}Service::class)->update($request->validated(), ${{ modelVariable }});
+        return new {{model}}Resource($data);
+    }
+
+    public function destroy({{model}} ${{ modelVariable }})
+    {
+        ${{ modelVariable }}->delete();
+        return response()->noContent();
+    }
+}

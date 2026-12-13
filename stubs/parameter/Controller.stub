@@ -1,0 +1,152 @@
+<?php
+
+namespace App\Http\Controllers\Api\{{model}};
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use App\Http\Requests\{{model}}\Store{{model}}Request;
+use App\Http\Requests\{{model}}\Edit{{model}}Request;
+use App\Traits\FilesTrait;
+use App\Traits\FiltersTrait;
+use App\Models\{{model}};
+
+class {{model}}ApiController extends Controller
+{
+    use FiltersTrait;
+    use FilesTrait;
+
+    public function index(Request $request)
+    {
+        try {
+            $query = {{model}}::query();
+            $query = $query->when($request->with, function ($q, $with) {
+                $validRelations = collect($with)->filter(function ($relation) {
+                    return method_exists({{model}}::class, $relation);
+                })->toArray();
+                return $q->with($validRelations);
+            });
+            // Clone query before pagination for additionalData reuse
+            $baseQueryForAdditional = clone $query;
+            $relations = [];
+
+            $filters = $request->input('filters', []);
+           
+            foreach ($filters as $filter) {
+                $query = $this->getFilteredQuery($query, $filter, $relations);
+            }
+
+            $searchQuery = $request->input('searchTerm');
+            $searchFields = ['name'];
+
+            // Apply the search query to the query
+            if ($searchQuery) {
+                $query = $this->getFilteredQuery($query, [], $relations, $searchQuery, $searchFields);
+            }
+
+            $page = $request->input('page', 1);
+            $perPage = $request->input('itemsPerPage', 10);
+            $sortColumn = request()->input('sortBy', 'id'); // Default to 'id' if no sorting column is provided
+            $sortDirection = request()->input('orderBy', 'asc');
+            $query->orderBy($sortColumn, $sortDirection);
+            $query->when($request->with, function ($query, $with) {
+                $validRelations = collect($with)->filter(function ($relation) {
+                    return method_exists({{model}}::class, $relation);
+                })->toArray();
+                return $query->with($validRelations);
+            });
+ 
+            $dataPaginated = $query->paginate($perPage, ['*'], 'page', $page);
+            $finalTotal = $dataPaginated->total();
+            $paginatedData = $dataPaginated->getCollection();
+
+            // Handle additional data
+            if ($request->filled('additionalData')) {
+                $additionalIds = is_array($request->additionalData) ? $request->additionalData : [];
+                $existingIds = $paginatedData->pluck('id')->all();
+                $missingIds = array_diff($additionalIds, $existingIds);
+                
+
+                if (!empty($missingIds)) {
+                    $additionalCountries = $baseQueryForAdditional->whereIn('id', $missingIds)->get();
+                    $paginatedData = $paginatedData->merge($additionalCountries);
+                    $finalTotal += count($missingIds);
+                }
+            }
+            $data = BathResource::collection($paginatedData);
+
+            return $this->sendPaginationResponse($data, '{{model}}s retrieved successfully.', page: $page, perPage: $perPage, totalRecords: $finalTotal);
+
+        } catch (\Exception $exception) {
+            return $this->sendException('Error', 'An error occurred while retrieving {{model}}s.', $exception->getMessage(), Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getLine(), $exception->getFile());
+        }
+    }
+    public function store(Store{{model}}Request $request)
+    {
+        try{
+            $requestData = $request->validated();
+            $data = {{model}}::create($requestData);
+
+            return $this->sendDataResponse(BathResource::make($data), message:'{{model}} Created Successfully');
+
+        } catch (\Exception $exception) {
+            return $this->sendException('Error', 'An error occurred while creating {{model}}s.', $exception->getMessage(), Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getLine(), $exception->getFile());
+        }       
+    }
+    public function show(Request $request, $uuid)
+    {
+        try{
+            
+            $data = {{model}}::where('uuid', $uuid)->when($request->with, function ($q, $with) {
+                return $q->with($with);
+            })->firstOrFail();
+            $data = new BathResource($data);
+
+            return $this->sendDataResponse(BathResource::make($data), message:'{{model}} fetched successfully');
+
+        } catch (\Exception $exception) {
+            return $this->sendException('Error', 'An error occurred while fetching {{model}}s.', $exception->getMessage(), Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getLine(), $exception->getFile());
+        }
+    }
+
+    public function update(Edit{{model}}Request $request, $uuid)
+    {
+        try {
+            $data = $request->validated();
+
+            $bed = {{model}}::where('uuid', $uuid)->firstOrFail();
+            $bed->update($data);
+            return $this->sendDataResponse(BathResource::make($bed), 'User updated successfully');
+        } catch (\Exception $exception) {
+            return $this->sendException('Error', 'An error occurred while updating {{model}}s.', $exception->getMessage(), Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getLine(), $exception->getFile());
+        }
+    }
+
+    public function destroy(string $uuid)
+    {
+        try {
+
+            $data = {{model}}::where('uuid', $uuid)->firstOrFail();
+            $data->delete();
+            return $this->sendSuccessResponse('Success','{{model}} deleted successfully');
+        } catch (\Throwable $exception) {
+            return $this->sendException('Error', 'An error occurred while deleting entities.', $exception->getMessage(), Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getLine(), $exception->getFile());
+        }
+    }
+    public function getDropdown(Request $request)
+    {
+        try {
+            $data = {{model}}::when($request->searchTerm, function ($q, $term) {
+                        $q->where('name', 'ILIKE', "%$term%");
+                    })
+                ->where('active', true)
+                ->orderBy('display_order', 'asc')
+                ->select(['id', 'uuid', 'name', 'display_order', 'active'])
+                ->get();
+
+            return $this->sendSuccessResponse('Success','{{model}} deleted successfully');
+        } catch (\Throwable $exception) {
+            return $this->sendException('Error', 'An error occurred while deleting entities.', $exception->getMessage(), Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getLine(), $exception->getFile());
+        }
+    }
+}

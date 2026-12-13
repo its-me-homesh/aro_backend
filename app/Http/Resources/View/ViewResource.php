@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Http\Resources\View;
+
+use App\Http\Resources\User\UserMiniResource;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class ViewResource extends JsonResource
+{
+    /**
+     * Transform the resource into an array.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'uuid' => $this->uuid,
+            'name' => $this->name,
+            'slug' => $this->slug,
+            'description' => $this->description,
+            'color_code' => $this->color_code,
+            'icon' => $this->icon,
+            'badge' => $this->badge,
+            'thumbnail_image_path' => $this->thumbnail_image_path,
+            'image_path' => $this->image_path,
+            'banner_image_path' => $this->banner_image_path,
+            'display_order' => $this->display_order,
+            'meta' => $this->meta,
+            'active' => $this->active ? true : false,
+            'created_by_id' => $this->created_by_id,
+            'createdBy' => $this->whenLoaded('createdBy', function () {
+                return new UserMiniResource($this->createdBy);
+            }),
+            'created_at' => $this->created_at,
+            'updated_by_id' => $this->updated_by_id,
+            'updated_at' => $this->updated_at,
+            'updatedBy' => $this->whenLoaded('updatedBy', function () {
+                return new UserMiniResource($this->updatedBy);
+            })
+
+        ];
+    }
+}
